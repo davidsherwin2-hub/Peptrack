@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#060f1e">
+<meta name="apple-mobile-web-app-title" content="PepTrack">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" id="pwa-manifest">
+<script>
+// Inline PWA manifest
+const manifest={name:"PepTrack",short_name:"PepTrack",start_url:"./",display:"standalone",background_color:"#060f1e",theme_color:"#060f1e",orientation:"portrait",icons:[{src:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%23060f1e'/%3E%3Ctext x='96' y='130' text-anchor='middle' font-size='110'%3E%F0%9F%92%89%3C/text%3E%3C/svg%3E",sizes:"192x192",type:"image/svg+xml"},{src:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='80' fill='%23060f1e'/%3E%3Ctext x='256' y='360' text-anchor='middle' font-size='300'%3E%F0%9F%92%89%3C/text%3E%3C/svg%3E",sizes:"512x512",type:"image/svg+xml"}]};
+const blob=new Blob([JSON.stringify(manifest)],{type:'application/json'});
+document.getElementById('pwa-manifest').href=URL.createObjectURL(blob);
+// Service worker for offline
+if('serviceWorker' in navigator){
+  const sw=`const CACHE='peptrack-v1';self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./',location.href]))));self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(res=>{const clone=res.clone();caches.open(CACHE).then(c=>c.put(e.request,clone));return res}).catch(()=>caches.match('./')))))`;
+  const swBlob=new Blob([sw],{type:'text/javascript'});
+  navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(()=>{});
+}
+</script>
+<title>PepTrack</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:#060f1e;color:#e8f4f8;font-family:system-ui,sans-serif;min-height:100vh;overflow-x:hidden}
+.app{max-width:480px;margin:0 auto;min-height:100vh;position:relative}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none}
+input[type=number]{-moz-appearance:textfield}
+.hdr{padding:52px 20px 18px;background:linear-gradient(180deg,#0d1f3c 0%,#060f1e 100%);border-bottom:1px solid #0a1628;display:flex;justify-content:space-between;align-items:flex-start}
+.hdr-title{font-family:'Courier New',monospace;font-size:22px;font-weight:700;color:#e8f4f8;letter-spacing:-.5px}
+.hdr-title span{color:#00e5cc}
+.hdr-sub{color:#4a6a7a;font-size:12px;font-family:monospace;margin-top:3px}
+.hdr-due{color:#00e5cc}
+.hdr-right{display:flex;gap:8px;align-items:center}
+.add-btn{background:linear-gradient(135deg,#00b09b,#00e5cc);color:#001a18;border:none;border-radius:12px;width:42px;height:42px;font-size:24px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;line-height:1}
+.settings-btn{background:#ffffff0d;color:#7a9ab8;border:1px solid #ffffff11;border-radius:12px;width:42px;height:42px;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.content{padding-bottom:90px;min-height:calc(100vh - 100px)}
+.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:#0a1628;border-top:1px solid #1a3050;display:flex;padding:10px 0 24px;z-index:50}
+.nav-btn{flex:1;background:none;border:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 0;transition:opacity .2s}
+.nav-btn.active{opacity:1}
+.nav-btn:not(.active){opacity:.4}
+.nav-icon{font-size:20px}
+.nav-label{font-family:monospace;font-size:10px;letter-spacing:.5px;color:#7a9ab8}
+.nav-btn.active .nav-label{color:#00e5cc}
+.cards{padding:16px 16px 0}
+.card{background:linear-gradient(135deg,#0d1f3c 0%,#0a1628 100%);border:1px solid #ffffff11;border-radius:16px;padding:18px 20px;margin-bottom:14px;position:relative;transition:box-shadow .3s,border-color .3s}
+.card.due{border-color:#00e5cc44;box-shadow:0 0 20px #00e5cc18}
+.badge{position:absolute;top:14px;right:16px;font-size:10px;font-family:monospace;padding:3px 8px;border-radius:20px;letter-spacing:1px}
+.b-due{background:#00e5cc22;border:1px solid #00e5cc55;color:#00e5cc}
+.b-done{background:#22dd8822;border:1px solid #22dd8855;color:#22dd88}
+.card-head{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px}
+.card-ico{width:40px;height:40px;border-radius:10px;background:#00e5cc18;border:1px solid #00e5cc33;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.card-name{font-family:monospace;font-size:16px;font-weight:700;color:#e8f4f8;letter-spacing:.5px}
+.card-sub{color:#7a9ab8;font-size:12px;margin-top:2px}
+.vbar{background:#0a1628;border-radius:8px;height:10px;overflow:hidden}
+.vfill{height:100%;border-radius:8px;transition:width .6s cubic-bezier(.4,0,0,1)}
+.vfill.ok{background:#00e5cc;box-shadow:0 0 8px #00e5cc88}
+.vfill.low{background:#ff4d4d;box-shadow:0 0 8px #ff4d4d88}
+.vstats{display:flex;justify-content:space-between;margin:8px 0 14px}
+.sv{font-family:monospace;font-size:20px;font-weight:700}
+.sv.ok{color:#00e5cc}.sv.low{color:#ff4d4d}.sv.n{color:#c8d8e8}
+.sl{color:#4a6a7a;font-size:11px}
+.dpills{display:flex;gap:6px;margin-bottom:14px}
+.dpill{flex:1;text-align:center;padding:4px 0;border-radius:8px;font-size:10px;font-family:monospace;border:1px solid}
+.dpill.today{background:#00e5cc22;border-color:#00e5cc44;color:#00e5cc}
+.dpill.sched{background:#ffffff08;border-color:#ffffff11;color:#5a7a8a}
+.cactions{display:flex;gap:8px}
+.btn-p{flex:1;padding:10px 0;background:linear-gradient(135deg,#00b09b,#00e5cc);color:#001a18;border:none;border-radius:10px;font-size:13px;font-weight:700;font-family:monospace;cursor:pointer}
+.btn-p.done{background:#1a3a2a;color:#22dd88}
+.btn-p:disabled{opacity:.4;cursor:not-allowed}
+.btn-i{padding:10px 14px;border-radius:10px;font-size:13px;cursor:pointer;border:1px solid}
+.btn-edit{background:#ffffff0d;color:#7a9ab8;border-color:#ffffff11}
+.btn-del{background:#ff4d4d11;color:#ff6666;border-color:#ff4d4d22}
+.btn-refill{background:#ffa50011;color:#ffa500;border-color:#ffa50022}
+.empty{text-align:center;padding-top:80px}
+.empty-ico{font-size:48px;margin-bottom:16px}
+.empty-txt{font-family:monospace;color:#4a6a7a;font-size:14px}
+.empty-btn{margin-top:20px;background:linear-gradient(135deg,#00b09b,#00e5cc);color:#001a18;border:none;border-radius:12px;padding:12px 28px;font-size:14px;font-weight:700;font-family:monospace;cursor:pointer}
+.tab-hdr{padding:20px 16px 0}
+.tab-title{font-family:monospace;color:#e8f4f8;font-size:18px;font-weight:700;margin-bottom:16px}
+.sday{margin:0 16px 12px;background:#0a1628;border:1px solid #ffffff0a;border-radius:14px;padding:14px 16px}
+.sday.today{background:#0d2035;border-color:#00e5cc44;box-shadow:0 0 16px #00e5cc10}
+.sday-date{font-family:monospace;font-size:13px;color:#7a9ab8;font-weight:700;margin-bottom:10px}
+.sday-date.today{color:#00e5cc}
+.sentry{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid #ffffff08}
+.sentry-name{font-family:monospace;font-size:14px;color:#c8d8e8}
+.sentry-name.logged{color:#22dd88}
+.sentry-detail{color:#4a6a7a;font-size:12px;margin-top:2px}
+.sentry-badge{font-size:11px;color:#22dd88;font-family:monospace;background:#22dd8811;padding:3px 8px;border-radius:6px}
+.hsec{padding:0 16px;margin-bottom:16px}
+.hlabel{font-family:monospace;font-size:11px;color:#5a7a8a;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px}
+.hentry{background:#0a1628;border:1px solid #1a3050;border-radius:12px;padding:12px 16px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between}
+.hname{font-family:monospace;font-size:14px;color:#c8d8e8}
+.hdetail{color:#4a6a7a;font-size:12px;margin-top:2px}
+.htime{color:#2a4a5a;font-size:11px;font-family:monospace;margin-top:2px}
+.hdel{background:#ff4d4d11;color:#ff6666;border:1px solid #ff4d4d22;border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
+.overlay{position:fixed;inset:0;background:#000000cc;z-index:100;display:flex;align-items:flex-end;justify-content:center}
+.modal{background:#0d1f3c;border-radius:24px 24px 0 0;padding:28px 24px 40px;width:100%;max-width:500px;max-height:90vh;overflow-y:auto;border:1px solid #1a3050;border-bottom:none}
+.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}
+.modal-title{font-family:monospace;color:#00e5cc;font-size:18px;font-weight:700}
+.modal-close{background:none;border:none;color:#5a7a8a;font-size:22px;cursor:pointer;padding:4px 8px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:11px;color:#5a7a8a;font-family:monospace;letter-spacing:1px;margin-bottom:5px;text-transform:uppercase}
+.field input,.field textarea{width:100%;background:#0a1628;border:1px solid #1a3050;border-radius:10px;padding:10px 14px;color:#e8f4f8;font-family:monospace;font-size:14px;outline:none}
+.field textarea{resize:none;min-height:70px}
+.field input::placeholder,.field textarea::placeholder{color:#2a4a5a}
+.cprev{background:#00e5cc0d;border:1px solid #00e5cc22;border-radius:10px;padding:10px 14px;margin-bottom:14px;display:flex;gap:20px}
+.cval{font-family:monospace;font-size:16px;font-weight:700;color:#00e5cc}
+.cval.n{color:#c8d8e8}
+.clbl{color:#4a6a7a;font-size:11px}
+.dpicker{display:flex;gap:6px}
+.dpick-btn{flex:1;padding:8px 0;border-radius:8px;font-size:11px;font-family:monospace;cursor:pointer;border:1px solid;transition:all .2s}
+.dpick-btn.sel{background:#00e5cc22;border-color:#00e5cc55;color:#00e5cc}
+.dpick-btn:not(.sel){background:#ffffff08;border-color:#ffffff11;color:#4a6a7a}
+.dpick-sum{color:#4a6a7a;font-size:11px;margin-top:6px;font-family:monospace}
+.log-info{background:#0a1628;border-radius:12px;padding:16px 18px;margin-bottom:18px}
+.log-pname{font-family:monospace;font-size:20px;color:#e8f4f8;font-weight:700}
+.log-rem{color:#5a7a8a;font-size:12px;margin-top:4px}
+.log-rem span{color:#00e5cc}
+.dose-grid{display:flex;gap:14px;margin-bottom:18px}
+.dbox{flex:1;border-radius:12px;padding:14px 16px;text-align:center}
+.dbox.p{background:#00e5cc0d;border:1px solid #00e5cc22}
+.dbox.s{background:#ffffff08}
+.dbox-val{font-family:monospace;font-size:22px;font-weight:700;color:#00e5cc}
+.dbox.s .dbox-val{color:#c8d8e8}
+.dbox-lbl{color:#4a6a7a;font-size:11px}
+.ctoggle{display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:10px;font-family:monospace;color:#7a9ab8;font-size:13px}
+.sub-btn{width:100%;padding:14px;background:linear-gradient(135deg,#00b09b,#00e5cc);color:#001a18;border:none;border-radius:12px;font-size:15px;font-weight:700;font-family:monospace;cursor:pointer;letter-spacing:.5px;margin-top:4px}
+.settings-row{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid #ffffff08}
+.settings-row:last-child{border-bottom:none}
+.settings-row-lbl{font-family:monospace;font-size:13px;color:#c8d8e8}
+.settings-row-sub{font-family:monospace;font-size:11px;color:#4a6a7a;margin-top:2px}
+.settings-btn-sm{padding:8px 16px;border-radius:10px;font-size:12px;font-family:monospace;cursor:pointer;border:1px solid;font-weight:700}
+.toast{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:#00e5cc;color:#001a18;font-family:monospace;font-size:13px;font-weight:700;padding:8px 20px;border-radius:20px;z-index:200;pointer-events:none;transition:opacity .4s;white-space:nowrap}
+.stor-warn{background:#ff4d4d18;border:1px solid #ff4d4d33;border-radius:12px;padding:12px 16px;margin:16px 16px 0;font-family:monospace;font-size:12px;color:#ff8888;line-height:1.5}
+
+/* CALCULATOR */
+.calc-page{padding:20px 16px}
+.calc-title{font-family:monospace;color:#e8f4f8;font-size:18px;font-weight:700;margin-bottom:4px}
+.calc-sub{font-family:monospace;color:#4a6a7a;font-size:11px;margin-bottom:20px}
+.calc-card{background:linear-gradient(135deg,#0d1f3c 0%,#0a1628 100%);border:1px solid #1a3050;border-radius:18px;padding:20px}
+.calc-field{margin-bottom:16px}
+.calc-field label{display:block;font-size:11px;color:#5a7a8a;font-family:monospace;letter-spacing:1px;margin-bottom:6px;text-transform:uppercase}
+.calc-field input{width:100%;background:#060f1e;border:1px solid #1a3050;border-radius:10px;padding:12px 14px;color:#e8f4f8;font-family:monospace;font-size:15px;outline:none;transition:border-color .2s}
+.calc-field input:focus{border-color:#00e5cc44}
+.calc-field input::placeholder{color:#1e3a4a}
+.calc-divider{height:1px;background:#1a3050;margin:18px 0}
+.calc-result-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.calc-result-full{margin-bottom:10px}
+.calc-result-box{background:#060f1e;border-radius:12px;padding:14px 16px;border:1px solid #1a3050;text-align:center}
+.calc-result-box.highlight{border-color:#00e5cc44;background:#00e5cc08}
+.calc-result-box.units{border-color:#ffa50044;background:#ffa50008;grid-column:1/-1;padding:18px 16px}
+.calc-res-val{font-family:monospace;font-weight:700;line-height:1}
+.calc-res-val.sm{font-size:20px;color:#00e5cc}
+.calc-res-val.lg{font-size:36px;color:#ffa500}
+.calc-res-lbl{font-family:monospace;font-size:11px;color:#4a6a7a;margin-top:4px}
+.calc-res-lbl.units{color:#ffa50099}
+.calc-warn{background:#ff4d4d0d;border:1px solid #ff4d4d22;border-radius:10px;padding:10px 14px;font-family:monospace;font-size:12px;color:#ff8888;margin-top:10px}
+.calc-empty{text-align:center;padding:30px 0 10px;font-family:monospace;color:#2a4a5a;font-size:13px}
+.calc-quick-title{font-family:monospace;font-size:11px;color:#5a7a8a;letter-spacing:1px;text-transform:uppercase;margin:20px 0 10px}
+.calc-quick-btn{width:100%;background:#0a1628;border:1px solid #1a3050;border-radius:10px;padding:12px 14px;color:#7a9ab8;font-family:monospace;font-size:13px;text-align:left;cursor:pointer;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.calc-quick-btn span{color:#4a6a7a;font-size:11px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" class="toast" style="opacity:0"></div>
+
+<script>
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const DAYS_FULL=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const KEY='peptrack_v3';
+
+const S={peptides:[],logs:[],tab:'home',modal:null,editId:null,logId:null,formDays:[],storageOk:true,calc:{name:'',vialMg:'',reconMl:'',doseMg:''}};
+
+function genId(){return Math.random().toString(36).slice(2)+Date.now().toString(36)}
+
+// ── STORAGE ──────────────────────────────────────────────────────────
+// Uses multiple backends for resilience
+let _idbDb = null;
+
+function openIDB(){
+  return new Promise((res,rej)=>{
+    try{
+      const req=indexedDB.open('peptrack',1);
+      req.onupgradeneeded=e=>{e.target.result.createObjectStore('kv')};
+      req.onsuccess=e=>{_idbDb=e.target.result;res(_idbDb)};
+      req.onerror=()=>rej('idb error');
+    }catch(e){rej(e)}
+  });
+}
+
+function idbSet(val){
+  return new Promise((res,rej)=>{
+    if(!_idbDb){res();return}
+    try{
+      const tx=_idbDb.transaction('kv','readwrite');
+      tx.objectStore('kv').put(val,KEY);
+      tx.oncomplete=()=>res();
+      tx.onerror=()=>rej();
+    }catch(e){rej(e)}
+  });
+}
+
+function idbGet(){
+  return new Promise((res,rej)=>{
+    if(!_idbDb){res(null);return}
+    try{
+      const tx=_idbDb.transaction('kv','readonly');
+      const req=tx.objectStore('kv').get(KEY);
+      req.onsuccess=()=>res(req.result||null);
+      req.onerror=()=>rej();
+    }catch(e){rej(e)}
+  });
+}
+
+function lsSet(val){try{localStorage.setItem(KEY,val);return true}catch(e){return false}}
+function lsGet(){try{return localStorage.getItem(KEY)}catch(e){return null}}
+
+async function save(){
+  const json=JSON.stringify({peptides:S.peptides,logs:S.logs});
+  const lsOk=lsSet(json);
+  try{await idbSet(json)}catch(e){}
+  if(!lsOk){
+    // Last resort: keep in session
+    try{sessionStorage.setItem(KEY,json)}catch(e){}
+  }
+}
+
+async function load(){
+  // Try IDB first (most reliable for file://)
+  try{
+    await openIDB();
+    const idbVal=await idbGet();
+    if(idbVal){
+      const d=JSON.parse(idbVal);
+      S.peptides=d.peptides||[];S.logs=d.logs||[];
+      S.storageOk=true;return;
+    }
+  }catch(e){}
+
+  // Fallback to localStorage
+  const lsVal=lsGet();
+  if(lsVal){
+    try{
+      const d=JSON.parse(lsVal);
+      S.peptides=d.peptides||[];S.logs=d.logs||[];
+      S.storageOk=true;
+      // Migrate to IDB
+      try{await idbSet(lsVal)}catch(e){}
+      return;
+    }catch(e){}
+  }
+
+  // Check sessionStorage
+  try{
+    const ssVal=sessionStorage.getItem(KEY);
+    if(ssVal){
+      const d=JSON.parse(ssVal);
+      S.peptides=d.peptides||[];S.logs=d.logs||[];
+    }
+  }catch(e){}
+
+  // Test if storage works at all
+  try{
+    localStorage.setItem('_pt_test','1');
+    localStorage.removeItem('_pt_test');
+    S.storageOk=true;
+  }catch(e){
+    S.storageOk=false;
+  }
+}
+
+// ── HELPERS ───────────────────────────────────────────────────────────
+function isToday(d){const t=new Date();return d.getDate()===t.getDate()&&d.getMonth()===t.getMonth()&&d.getFullYear()===t.getFullYear()}
+function fmtDate(d){return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})}
+function fmtDateFull(d){return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}
+function fmtTime(d){return d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
+function getUsed(id){return S.logs.filter(l=>l.peptideId===id).reduce((a,l)=>a+l.doseMg,0)}
+function getRemain(p){return Math.max(0,p.vialMg-getUsed(p.id))}
+function isDueToday(p){return p.scheduleDays.includes(new Date().getDay())}
+function takenToday(id){return S.logs.some(l=>{if(l.peptideId!==id)return false;return isToday(new Date(l.date))})}
+function loggedOn(id,date){return S.logs.some(l=>{if(l.peptideId!==id)return false;const a=new Date(l.date);a.setHours(0,0,0,0);const b=new Date(date);b.setHours(0,0,0,0);return a.getTime()===b.getTime()})}
+function dueCount(){return S.peptides.filter(p=>isDueToday(p)&&!takenToday(p.id)).length}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+
+let toastTimer=null;
+function toast(msg,color){
+  const el=document.getElementById('toast');
+  if(!el)return;
+  el.textContent=msg;
+  el.style.background=color||'#00e5cc';
+  el.style.opacity='1';
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>{el.style.opacity='0'},1800);
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────
+function render(){document.getElementById('app').innerHTML=buildApp()}
+
+function buildApp(){return`<div class="app">${buildHdr()}<div class="content">${buildContent()}</div>${buildNav()}${S.modal?buildModal():''}</div>`}
+
+function buildHdr(){
+  const dc=dueCount();
+  const showAdd=S.tab==='home';
+  return`<div class="hdr">
+    <div>
+      <div class="hdr-title">PEP<span>TRACK</span></div>
+      <div class="hdr-sub">${S.peptides.length} peptide${S.peptides.length!==1?'s':''} active${dc>0?` <span class="hdr-due">· ${dc} due today</span>`:''}</div>
+    </div>
+    <div class="hdr-right">
+      <button class="settings-btn" onclick="openSettings()">⚙️</button>
+      ${showAdd?`<button class="add-btn" onclick="openAdd()">+</button>`:''}
+    </div>
+  </div>`
+}
+
+function buildContent(){
+  if(S.tab==='home')return buildHome();
+  if(S.tab==='schedule')return buildSchedule();
+  if(S.tab==='history')return buildHistory();
+  if(S.tab==='calc')return buildCalc();
+  return '';
+}
+
+function buildHome(){
+  const warn=!S.storageOk?`<div class="stor-warn">⚠️ Storage unavailable — data won't persist. Use Settings → Export to back up your data.</div>`:'';
+  if(!S.peptides.length)return warn+`<div class="empty"><div c
